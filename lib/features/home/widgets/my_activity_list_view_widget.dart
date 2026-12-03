@@ -28,7 +28,7 @@ class MyActivityListViewWidget extends StatelessWidget {
         SizedBox(height: Get.find<LocalizationController>().isLtr? 80 : 85,
             child: ListView(shrinkWrap: true, scrollDirection: Axis.horizontal, children:  [
               MyActivityCardWidget(title: 'active',icon: Images.activeHourIcon, index: 0,value: activeSec, color: Theme.of(Get.context!).colorScheme.tertiary),
-              MyActivityCardWidget(title: 'on_driving',icon: Images.onDrivingHourIcon, index: 0,value: drivingSec, color: Theme.of(Get.context!).colorScheme.secondary),
+              MyActivityCardWidget(title: 'on_driving',icon: Images.onDrivingHourIcon, index: 0,value: drivingSec, color: const Color(0xFF008C7B)),
               MyActivityCardWidget(title: 'idle_time',icon: Images.idleHourIcon, index: 0,value: idleSec, color: Theme.of(Get.context!).colorScheme.tertiaryContainer),
               MyActivityCardWidget(title: 'offline',icon: Images.offlineHourIcon, index: 0,value: offlineSec, color :Theme.of(Get.context!).colorScheme.secondaryContainer),
             ])) :

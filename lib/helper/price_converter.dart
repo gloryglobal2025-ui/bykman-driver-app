@@ -5,9 +5,11 @@ import 'package:ride_sharing_user_app/features/splash/controllers/splash_control
 class PriceConverter {
 
   static String convertPrice(BuildContext context, double price, {double? discount, String? discountType}) {
-    bool inRight = Get.find<SplashController>().config!.currencySymbolPosition == 'right';
-    String decimal = Get.find<SplashController>().config!.currencyDecimalPoint?? '1';
-    String symbol = Get.find<SplashController>().config!.currencySymbol?? '\$';
+    bool inRight = Get.find<SplashController>().config?.currencySymbolPosition == 'right';
+    final configuredDecimals = int.tryParse(Get.find<SplashController>().config?.currencyDecimalPoint ?? '2');
+    final decimalPlaces = configuredDecimals != null && configuredDecimals >= 0 && configuredDecimals <= 6
+        ? configuredDecimals : 2;
+    String symbol = Get.find<SplashController>().config?.currencySymbol?? '\$';
     String finalResult;
     if(discount != null && discountType != null){
       if(discountType == 'amount') {
@@ -17,9 +19,9 @@ class PriceConverter {
       }
     }
     if(inRight){
-      finalResult = '${(price).toStringAsFixed(int.parse(decimal)).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')} $symbol';
+      finalResult = '${(price).toStringAsFixed(decimalPlaces).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')} $symbol';
     }else{
-      finalResult = '$symbol ''${(price).toStringAsFixed(int.parse(decimal)).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}';
+      finalResult = '$symbol ''${(price).toStringAsFixed(decimalPlaces).replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (Match m) => '${m[1]},')}';
     }
     return finalResult;
   }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:ride_sharing_user_app/features/help_and_support/screens/help_and_support_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:ride_sharing_user_app/common_widgets/custom_pop_scope_widget.dart';
@@ -36,10 +37,25 @@ class TripDetails extends StatefulWidget {
 class _TripDetailsState extends State<TripDetails> {
 
 
+  bool _loading = true;
+  bool _loadFailed = false;
+
   @override
   void initState() {
-    Get.find<RideController>().getRideDetails(widget.tripId);
     super.initState();
+    _loadTrip();
+  }
+
+  Future<void> _loadTrip() async {
+    setState(() { _loading = true; _loadFailed = false; });
+    try {
+      final response = await Get.find<RideController>().getRideDetails(widget.tripId);
+      if (mounted) setState(() => _loadFailed = response.statusCode != 200);
+    } catch (_) {
+      if (mounted) setState(() => _loadFailed = true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
 
@@ -50,6 +66,19 @@ class _TripDetailsState extends State<TripDetails> {
       child: CustomPopScopeWidget(
         child: Scaffold(
           body: GetBuilder<RideController>(builder: (rideController) {
+            if (_loading) return const LoaderWidget();
+            if (_loadFailed || rideController.tripDetail?.id != widget.tripId) {
+              return Column(children: [
+                AppBarWidget(title: 'trip_details'.tr),
+                Expanded(child: Center(child: Padding(
+                  padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Text('Trip details could not be loaded. Check your connection and retry.'),
+                    TextButton(onPressed: _loadTrip, child: const Text('Retry')),
+                  ]),
+                ))),
+              ]);
+            }
             String firstRoute = '';
             String secondRoute = '';
             Duration? tripDuration;
@@ -61,7 +90,12 @@ class _TripDetailsState extends State<TripDetails> {
               List<dynamic> extraRoute = [];
               if(rideController.tripDetail!.intermediateAddresses != null &&
                   rideController.tripDetail!.intermediateAddresses != '[[, ]]'){
-                extraRoute = jsonDecode(rideController.tripDetail!.intermediateAddresses!);
+                try {
+                  final decoded = jsonDecode(rideController.tripDetail!.intermediateAddresses!);
+                  if (decoded is List) extraRoute = decoded.whereType<String>().toList();
+                } on FormatException {
+                  extraRoute = [];
+                }
 
                 if(extraRoute.isNotEmpty){
                   firstRoute = extraRoute[0];
@@ -83,7 +117,7 @@ class _TripDetailsState extends State<TripDetails> {
 
                       SubTotalHeaderTitle(
                         title: '${'your_trip'.tr} #${rideController.tripDetail!.refId} ${'is'.tr} '
-                            '${rideController.tripDetail!.currentStatus!.tr}',
+                            '${(rideController.tripDetail?.currentStatus ?? 'Unknown').tr}',
                         color: Theme.of(context).textTheme.bodyMedium!.color,
                       ),
 
@@ -120,7 +154,7 @@ class _TripDetailsState extends State<TripDetails> {
                         margin: const EdgeInsets.symmetric(vertical: Dimensions.paddingSizeSmall, horizontal: Dimensions.paddingSizeDefault),
                         child: Column(spacing: Dimensions.paddingSizeExtraSmall, children: [
                           Center(child: Text(
-                            DateConverter.stringToLocalDateOnly(rideController.tripDetail!.createdAt!),
+                            rideController.tripDetail?.createdAt == null ? 'Date unavailable' : DateConverter.stringToLocalDateOnly(rideController.tripDetail!.createdAt!),
                             style: textRegular.copyWith(
                               fontSize: Dimensions.fontSizeSmall,
                               color: Theme.of(context).textTheme.bodyMedium?.color?.withValues(alpha: 0.7) ,
@@ -154,6 +188,14 @@ class _TripDetailsState extends State<TripDetails> {
                         ),
                       ),
                       const SizedBox(height: Dimensions.paddingSizeLarge),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault),
+                        child: OutlinedButton.icon(
+                          onPressed: () => Get.to(() => const HelpAndSupportScreen()),
+                          icon: const Icon(Icons.support_agent),
+                          label: const Text('Contact support about this trip'),
+                        ),
+                      ),
 
                       CustomerDetailsWidget(
                         rideController: rideController,
@@ -168,7 +210,7 @@ class _TripDetailsState extends State<TripDetails> {
                         child: PaymentDetailsWidget(tripDetail: rideController.tripDetail),
                       ),
 
-                      if(rideController.tripDetail!.paymentStatus == 'unpaid' && rideController.tripDetail!.paidFare != '0')
+                      if(rideController.tripDetail!.paymentStatus == 'unpaid' && (double.tryParse(rideController.tripDetail?.paidFare ?? '') ?? 0) > 0)
                         Padding(
                           padding: const EdgeInsets.only(
                               top: Dimensions.paddingSizeExtraSmall,bottom: Dimensions.paddingSizeLarge,
@@ -246,7 +288,7 @@ class _TripDetailsState extends State<TripDetails> {
             const LoaderWidget();
           }),
           floatingActionButton: GetBuilder<RideController>(builder: (rideController) {
-            return _showSafetyFeature(rideController) ?
+            return !_loading && !_loadFailed && rideController.tripDetail?.id == widget.tripId && _showSafetyFeature(rideController) ?
             InkWell(
               onTap: (){
                 Get.find<SafetyAlertController>().updateSafetyAlertState(SafetyAlertState.initialState);

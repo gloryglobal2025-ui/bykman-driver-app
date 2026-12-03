@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:ride_sharing_user_app/features/profile/controllers/profile_controller.dart';
 import 'package:ride_sharing_user_app/features/ride/controllers/ride_controller.dart';
@@ -72,6 +74,19 @@ class DriverHeaderInfoWidget extends StatelessWidget {
 
 
   Future<void> _openMaps(double lat, double long) async {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await const MethodChannel('drivemond/native_navigation').invokeMethod<void>(
+          'startNavigation', {'latitude': lat, 'longitude': long},
+        );
+      } on PlatformException catch (error) {
+        Get.snackbar('Navigation unavailable', error.message ?? 'Could not open Android navigation.');
+      } on MissingPluginException {
+        Get.snackbar('Navigation unavailable', 'Install the Android build with native navigation support.');
+      }
+      return;
+    }
+    // Preserve the existing external Google/Apple Maps flow on iOS.
     final googleMapsUrl = Uri.parse('google.navigation:q=$lat,$long&key=${AppConstants.polylineMapKey}');
     final appleMapsUrl = Uri.parse('http://maps.apple.com/?daddr=$lat,$long&dirflg=d');
 

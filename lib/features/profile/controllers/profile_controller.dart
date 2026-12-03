@@ -1,14 +1,13 @@
 import 'dart:async';
-import 'package:universal_io/io.dart';
+import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:country_code_picker/country_code_picker.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
-import 'package:location/location.dart' as loc;
+import 'package:location/location.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:ride_sharing_user_app/data/api_checker.dart';
 import 'package:ride_sharing_user_app/data/api_client.dart';
@@ -65,16 +64,16 @@ class ProfileController extends GetxController implements GetxService{
   List<AdditionalFieldModel> _additionalFields = [];
   List<AdditionalFieldModel> get additionalFields => _additionalFields;
 
-  final Map<String, TextEditingController> _additionalFieldControllers = {};
+  Map<String, TextEditingController> _additionalFieldControllers = {};
   Map<String, TextEditingController> get additionalFieldControllers => _additionalFieldControllers;
 
-  final Map<String, FocusNode> _additionalFieldFocusNodes = {};
+  Map<String, FocusNode> _additionalFieldFocusNodes = {};
   Map<String, FocusNode> get additionalFieldFocusNodes => _additionalFieldFocusNodes;
-  final Map<String, List<dynamic>> _additionalFieldFiles = {};
+  Map<String, List<dynamic>> _additionalFieldFiles = {};
   Map<String, List<dynamic>> get additionalFieldFiles => _additionalFieldFiles;
-  final Map<String, dynamic> _additionalFieldCheckValues = {};
+  Map<String, dynamic> _additionalFieldCheckValues = {};
   Map<String, dynamic> get additionalFieldCheckValues => _additionalFieldCheckValues;
-  final Map<String, String> _additionalFieldPhoneCountryCodes = {};
+  Map<String, String> _additionalFieldPhoneCountryCodes = {};
   Map<String, String> get additionalFieldPhoneCountryCodes => _additionalFieldPhoneCountryCodes;
 
   final Map<String, dynamic> additionalData = {};
@@ -150,23 +149,19 @@ class ProfileController extends GetxController implements GetxService{
       isOnline = profileInfo?.details?.isOnline ?? '0';
       oldDocuments = profileInfo?.documents;
       if (isOnline == "1") {
-        if (kIsWeb) {
+        LocationPermission permission = await Geolocator.checkPermission();
+        if(permission == LocationPermission.denied || permission == LocationPermission.deniedForever
+            || (GetPlatform.isIOS ? false : permission == LocationPermission.whileInUse)) {
+          Get.dialog(ConfirmationDialogWidget(
+            icon: Images.location,
+            description: 'this_app_collects_location_data'.tr,
+            onYesPressed: () {
+              Get.back();
+              _checkPermission(() => startLocationRecord());
+            },
+          ), barrierDismissible: false);
+        }else {
           startLocationRecord();
-        } else {
-          LocationPermission permission = await Geolocator.checkPermission();
-          if(permission == LocationPermission.denied || permission == LocationPermission.deniedForever
-              || (GetPlatform.isIOS ? false : permission == LocationPermission.whileInUse)) {
-            Get.dialog(ConfirmationDialogWidget(
-              icon: Images.location,
-              description: 'this_app_collects_location_data'.tr,
-              onYesPressed: () {
-                Get.back();
-                _checkPermission(() => startLocationRecord());
-              },
-            ), barrierDismissible: false);
-          }else {
-            startLocationRecord();
-          }
         }
       } else {
         stopLocationRecord();
@@ -378,9 +373,9 @@ class ProfileController extends GetxController implements GetxService{
       lastDate: DateTime(DateTime.now().year + 10, DateTime.now().month, DateTime.now().day),
     ).then((date) {
       if (type == 'start'){
-        if(date != null) _startDate = date;
+        _startDate = date!;
       }else{
-        if(date != null) _endDate = date;
+        _endDate = date!;
       }
       update();
     });
@@ -445,11 +440,11 @@ class ProfileController extends GetxController implements GetxService{
     if(isRemove){
       _otherFile=null;
     }else{
-      _otherFile = await FilePicker.platform.pickFiles(
+      _otherFile = (await FilePicker.pickFiles(
         type: FileType.custom,
-        withReadStream: !kIsWeb,
+        withReadStream: true,
         allowedExtensions: ['csv', 'doc','jpeg','jpg','pdf','png','webp','xlsx', 'docx', 'zip'],
-      );
+      ))!;
       if (_otherFile != null) {
        if(await FileValidationHelper.validatePlatformFileSizeAsync(file: _otherFile!.files.single)){
          listOfDocuments.add(_otherFile!);
@@ -469,11 +464,9 @@ class ProfileController extends GetxController implements GetxService{
   }
 
   Timer? _timer;
-  final loc.Location _location = loc.Location();
+  final Location _location = Location();
   void startLocationRecord() {
-    if(!kIsWeb) {
-      _location.enableBackgroundMode(enable: true);
-    }
+    _location.enableBackgroundMode(enable: true);
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 10), (timer) {
       List<String> status = ['accepted', 'ongoing', 'out_for_pickup'];
@@ -485,17 +478,11 @@ class ProfileController extends GetxController implements GetxService{
   }
 
   void stopLocationRecord() {
-    if(!kIsWeb) {
-      _location.enableBackgroundMode(enable: false);
-    }
+    _location.enableBackgroundMode(enable: false);
     _timer?.cancel();
   }
 
   void _checkPermission(Function callback) async {
-    if(kIsWeb) {
-      callback();
-      return;
-    }
     LocationPermission permission = await Geolocator.requestPermission();
     permission = await Geolocator.checkPermission();
     if(permission == LocationPermission.denied
@@ -701,10 +688,10 @@ class ProfileController extends GetxController implements GetxService{
     for (var node in _additionalFieldFocusNodes.values) {
       node.dispose();
     }
-    _additionalFieldControllers.clear();
-    _additionalFieldFocusNodes.clear();
-    _additionalFieldFiles.clear();
-    _additionalFieldCheckValues.clear();
+    _additionalFieldControllers = {};
+    _additionalFieldFocusNodes = {};
+    _additionalFieldFiles = {};
+    _additionalFieldCheckValues = {};
     additionalFiles = [];
     oldAdditionalImages = {};
   }

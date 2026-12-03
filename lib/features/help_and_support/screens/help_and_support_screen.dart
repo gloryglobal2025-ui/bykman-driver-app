@@ -13,6 +13,7 @@ import 'package:ride_sharing_user_app/features/splash/controllers/splash_control
 import 'package:ride_sharing_user_app/common_widgets/app_bar_widget.dart';
 import 'package:ride_sharing_user_app/common_widgets/type_button_widget.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:ride_sharing_user_app/helper/display_helper.dart';
 
 class HelpAndSupportScreen extends StatefulWidget {
   const HelpAndSupportScreen({super.key});
@@ -52,7 +53,7 @@ class _HelpAndSupportScreenState extends State<HelpAndSupportScreen> {
         child: Scaffold(
           body: GetBuilder<HelpAndSupportController>(builder: (helpAndSupportController) {
             String data =
-                '${Get.find<SplashController>().config!.legal?.shortDescription??''}\n${Get.find<SplashController>().config!.legal?.longDescription??''}';
+                '${Get.find<SplashController>().config?.legal?.shortDescription??''}\n${Get.find<SplashController>().config?.legal?.longDescription??''}';
             return Stack(children: [
               Column(children: [
                 AppBarWidget(
@@ -93,7 +94,7 @@ class _HelpAndSupportScreenState extends State<HelpAndSupportScreen> {
                     const SizedBox(height: Dimensions.paddingSizeLarge),
 
                     InkWell(
-                        onTap: ()=> _launchUrl("tel:${Get.find<SplashController>().config!.businessContactPhone!}",false),
+                        onTap: ()=> _launchUrl('', false),
                         child: Container(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(Dimensions.paddingSizeSmall),
@@ -110,7 +111,7 @@ class _HelpAndSupportScreenState extends State<HelpAndSupportScreen> {
                                 Image.asset(Images.call, color: Theme.of(context).primaryColor, height: 14, width: 14),
                                 const SizedBox(width: Dimensions.paddingSizeSmall),
 
-                                Text(Get.find<SplashController>().config!.businessContactPhone ?? '', style: textMedium.copyWith(color: Theme.of(context).primaryColor))
+                                Text(Get.find<SplashController>().config?.businessContactPhone ?? '', style: textMedium.copyWith(color: Theme.of(context).primaryColor))
                               ]),
 
                               Container(
@@ -129,7 +130,7 @@ class _HelpAndSupportScreenState extends State<HelpAndSupportScreen> {
                     const SizedBox(height: Dimensions.paddingSizeSmall),
 
                     InkWell(
-                        onTap: ()=> _launchUrl("sms:${Get.find<SplashController>().config!.businessContactEmail!}",true),
+                        onTap: ()=> _launchUrl('', true),
                         child: Container(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(Dimensions.paddingSizeSmall),
@@ -146,7 +147,7 @@ class _HelpAndSupportScreenState extends State<HelpAndSupportScreen> {
                                 Icon(Icons.email, color: Theme.of(context).primaryColor, size: 14),
                                 const SizedBox(width: Dimensions.paddingSizeSmall),
 
-                                Text(Get.find<SplashController>().config!.businessContactEmail ?? '', style: textMedium.copyWith(color: Theme.of(context).primaryColor))
+                                Text(Get.find<SplashController>().config?.businessContactEmail ?? '', style: textMedium.copyWith(color: Theme.of(context).primaryColor))
                               ]),
 
                               Container(
@@ -234,15 +235,19 @@ class _HelpAndSupportScreenState extends State<HelpAndSupportScreen> {
   }
 }
 
-final Uri params = Uri(
-  scheme: 'mailto',
-  path: Get.find<SplashController>().config?.businessContactEmail,
-  query: 'subject=support Feedback&body=',
-);
-
-
 Future<void> _launchUrl(String url, bool isMail) async {
-  if (!await launchUrl(Uri.parse(isMail? params.toString() : url))) {
-    throw 'Could not launch $url';
+  final config = Get.find<SplashController>().config;
+  final contact = (isMail ? config?.businessContactEmail : config?.businessContactPhone)?.trim() ?? '';
+  if (contact.isEmpty) {
+    showCustomSnackBar('Support contact is unavailable. Please use support chat.');
+    return;
+  }
+  final uri = isMail
+      ? Uri(scheme: 'mailto', path: contact, queryParameters: {'subject': 'Driver support'})
+      : Uri(scheme: 'tel', path: contact);
+  try {
+    if (!await launchUrl(uri)) showCustomSnackBar('Could not open support contact. Please try another contact option.');
+  } catch (_) {
+    showCustomSnackBar('Could not open support contact. Please try another contact option.');
   }
 }

@@ -61,7 +61,7 @@ class TripRouteWidget extends StatelessWidget {
           ),
 
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(pickupAddress, style: textRegular.copyWith(color: Theme.of(context).textTheme.bodyMedium?.color),overflow: TextOverflow.ellipsis),
+            SelectableText(pickupAddress, style: textRegular.copyWith(color: Theme.of(context).textTheme.bodyMedium?.color), maxLines: fromCard ? 2 : null),
             const SizedBox(height: Dimensions.paddingSizeExtraLarge),
 
             if(extraOne != null && extraOne!.isNotEmpty)
@@ -79,7 +79,7 @@ class TripRouteWidget extends StatelessWidget {
                 child: SizedBox(height:20 ,width: 10,child: CustomDivider(height: 2,dashWidth: 1,axis: Axis.vertical)),
               ),
 
-            if(extraTwo != null && extraOne!.isNotEmpty)
+            if(extraTwo != null && extraTwo!.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(left: Dimensions.paddingSizeSmall),
                 child: Text(extraTwo!,overflow: TextOverflow.ellipsis, style: textRegular.copyWith(
@@ -92,7 +92,7 @@ class TripRouteWidget extends StatelessWidget {
 
             Padding(
               padding: EdgeInsets.only(top: fromCard ? Dimensions.paddingSizeSmall:Dimensions.paddingSizeLarge),
-              child: Text(destinationAddress,  style: textRegular.copyWith(),overflow: TextOverflow.ellipsis),
+              child: SelectableText(destinationAddress, style: textRegular.copyWith(), maxLines: fromCard ? 2 : null),
             ),
 
             if(entrance != null && entrance!.isNotEmpty)

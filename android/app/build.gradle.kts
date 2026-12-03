@@ -17,7 +17,6 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace = "com.bykmandriver.glorytech"
     compileSdk = 36
-    ndkVersion = "30.0.14904198"
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
@@ -25,10 +24,12 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
+
+
     defaultConfig {
         multiDexEnabled = true
         applicationId = "com.bykmandriver.glorytech"
-        minSdk = flutter.minSdkVersion
+        minSdk = maxOf(24, flutter.minSdkVersion)
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -45,7 +46,7 @@ android {
 
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName("debug") // or "release" if you have real keystore
         }
     }
 }
@@ -56,7 +57,8 @@ flutter {
 
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
+    implementation("com.google.android.libraries.navigation:navigation:7.9.0")
     implementation("com.google.firebase:firebase-messaging:23.4.1")
 }
 
@@ -65,3 +67,5 @@ kotlin {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
     }
 }
+
+

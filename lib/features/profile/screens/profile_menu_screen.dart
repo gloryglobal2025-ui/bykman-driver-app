@@ -1,5 +1,6 @@
 
 import 'package:flutter/material.dart';
+import 'package:ride_sharing_user_app/features/profile/screens/driver_support_screen.dart';
 import 'package:flutter_switch/flutter_switch.dart';
 import 'package:get/get.dart';
 import 'package:ride_sharing_user_app/common_widgets/confirmation_bottomsheet_widget.dart';
@@ -77,6 +78,10 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen> {
 
           if(Get.find<AuthController>().isBiometricSupported && (Get.find<SplashController>().config?.driverLoginOptions?.biometricLogin ?? false))
           ProfileMenuItem(icon: Images.biometricIcon, title: 'biometric_login', isAuth: true),
+
+          ProfileMenuItem(icon: Images.helpAndSupportIcon, title: 'Driver support',
+            onTap: () => Get.to(() => const DriverSupportScreen()),
+          ),
 
           ProfileMenuItem(icon: Images.helpAndSupportIcon, title: 'help_and_support',
             onTap: ()=> Get.to(()=> const HelpAndSupportScreen()),

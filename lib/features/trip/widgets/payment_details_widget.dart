@@ -13,6 +13,9 @@ class PaymentDetailsWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (tripDetail == null) return const SizedBox.shrink();
+    final paidFare = double.tryParse(tripDetail?.paidFare ?? '');
+    final subtotal = paidFare == null ? null : paidFare - (tripDetail?.dueAmount ?? 0);
     return Container(
       padding: const EdgeInsets.fromLTRB(
         Dimensions.paddingSizeDefault, Dimensions.paddingSizeDefault,
@@ -31,7 +34,7 @@ class PaymentDetailsWidget extends StatelessWidget {
             ),
 
             Text(
-              tripDetail!.paymentMethod!.tr,
+              (tripDetail?.paymentMethod ?? 'Unknown').tr,
               style: textSemiBold.copyWith(color: Theme.of(context).textTheme.bodyMedium!.color),
             ),
           ]),
@@ -64,14 +67,14 @@ class PaymentDetailsWidget extends StatelessWidget {
           icon: Images.coupon, title: 'discount_amount'.tr,
           amount: tripDetail!.discountAmount ?? 0,
           discount: true, toolTipText: 'discount_applied_for_this_ride'.tr,
-          subTitle: 'later_admin_will_pay_you_this_amount',
+          subTitle: 'Reimbursement depends on settlement; this is not a confirmed payout.',
         ),
 
         PaymentItemInfoWidget(
           icon: Images.coupon, title: 'coupon_amount'.tr,
           amount: tripDetail!.couponAmount  ?? 0,
           discount: true, toolTipText: 'customer_applied_coupon_for_this_ride'.tr,
-          subTitle: 'later_admin_will_pay_you_this_amount',
+          subTitle: 'Reimbursement depends on settlement; this is not a confirmed payout.',
         ),
 
         PaymentItemInfoWidget(
@@ -84,10 +87,19 @@ class PaymentDetailsWidget extends StatelessWidget {
           amount: tripDetail!.vatTax ?? 0,
         ),
 
+        if (tripDetail?.adminCommission != null)
+          PaymentItemInfoWidget(
+            icon: Images.farePrice, title: 'Platform commission (reported)',
+            amount: tripDetail!.adminCommission!,
+          ),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: Dimensions.paddingSizeSmall),
+          child: Text('Customer payment is not take-home earnings. Commission, tax and any voluntary support contributions are settled separately. Check your wallet and support ledger; no payout is confirmed here.'),
+        ),
         Divider(color: Theme.of(context).hintColor.withValues(alpha: 0.2)),
 
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text('${'sub_total'.tr} (${'paid'.tr})',style: textSemiBold.copyWith(
+          Text('${'sub_total'.tr} (${(tripDetail?.paymentStatus == 'paid' ? 'paid' : 'payment_status').tr})',style: textSemiBold.copyWith(
             color: Theme.of(context).primaryColor,
           )),
 
@@ -101,7 +113,9 @@ class PaymentDetailsWidget extends StatelessWidget {
                 borderRadius: BorderRadius.circular(Dimensions.paddingSizeExtraSmall)
             ),
             child: Text(
-              PriceConverter.convertPrice(context, double.parse(tripDetail!.paidFare!) - (tripDetail?.dueAmount ?? 0)),
+              subtotal == null || !subtotal.isFinite
+                  ? 'Amount unavailable'
+                  : PriceConverter.convertPrice(context, subtotal),
               style: textRobotoBold.copyWith(
                 color: Get.isDarkMode ? Colors.white : Theme.of(context).primaryColor,
               ),
@@ -126,7 +140,7 @@ class PaymentDetailsWidget extends StatelessWidget {
             ),
 
             Text(
-              tripDetail!.paymentStatus!.tr,
+              (tripDetail?.paymentStatus ?? 'Unknown').tr,
               style: textSemiBold.copyWith(color: Theme.of(context).textTheme.bodyMedium!.color),
             ),
 

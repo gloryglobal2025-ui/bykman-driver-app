@@ -2,14 +2,14 @@ importScripts("https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js");
 importScripts("https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js");
 
 firebase.initializeApp({
-  apiKey: 'AIzaSyChPYtnc5VN_LmLGX89BpDCszpHJNyd08o',
-  appId: '1:183358730638:web:b9d890a267b7bc59dc34df',
-  messagingSenderId: '183358730638',
-  projectId: 'bykman',
-  authDomain: 'bykman.firebaseapp.com',
-  databaseURL: 'https://bykman-default-rtdb.firebaseio.com',
-  storageBucket: 'bykman.firebasestorage.app',
-  measurementId: 'G-6Y4JMHP6X1',
+  apiKey: '__GOOGLE_MAPS_API_KEY__',
+  appId: '1:1000163153346:web:4f702a4b5adbd5c906b25b',
+  messagingSenderId: '1000163153346',
+  projectId: 'ammart-8885e',
+  authDomain: 'ammart-8885e.firebaseapp.com',
+  databaseURL: 'https://ammart-8885e-default-rtdb.firebaseio.com',
+  storageBucket: 'ammart-8885e.appspot.com',
+  measurementId: 'G-L1GNL2YV61',
 });
 
 const messaging = firebase.messaging();

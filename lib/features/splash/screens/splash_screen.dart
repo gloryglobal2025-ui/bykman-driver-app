@@ -57,7 +57,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   void dispose() {
     _onConnectivityChanged?.cancel();
     _animation.removeListener(() { });
-    _controller.dispose();
+    _controller.dispose();// you
     super.dispose();
   }
 
@@ -94,7 +94,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
           return GetBuilder<LocationController>(builder: (locationController) {
             return Stack(children: [
               Container(
-                decoration: const BoxDecoration(color: Colors.white), // Changed background to white
+                decoration: BoxDecoration(color: Theme.of(context).primaryColorDark),
                 alignment: Alignment.bottomCenter,
                 child: Column(mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.end, children: [
@@ -108,7 +108,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                                 padding: EdgeInsets.only(
                                   left: 120 - ((120 * double.tryParse(_animation.value.toString())!)),
                                 ),
-                                child: Image.asset(Images.logo, width: 160), // Using dark logo for white background
+                                child: Image.asset(Images.splashLogo, width: 160),
                               ),
                             ),
                             const SizedBox(height: 50),

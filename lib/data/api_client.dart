@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:developer';
-import 'dart:io' as io;
+import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:get/get_connect/http/src/request/request.dart';
@@ -122,17 +122,10 @@ class ApiClient extends GetxService {
 
       if(otherFile.isNotEmpty){
         for(MultipartDocument file in otherFile){
-          if(kIsWeb) {
-            request.files.add(http.MultipartFile.fromBytes(
-              'other_documents[]', file.file!.bytes!,
-              filename: file.file!.name,
-            ));
-          } else {
-            io.File aaa = io.File(file.file!.path!);
-            Uint8List list0 = await aaa.readAsBytes();
-            var part = http.MultipartFile('other_documents[]', aaa.readAsBytes().asStream(), list0.length, filename: basename(aaa.path));
-            request.files.add(part);
-          }
+          File aaa = File(file.file!.path!);
+          Uint8List list0 = await aaa.readAsBytes();
+          var part = http.MultipartFile('other_documents[]', aaa.readAsBytes().asStream(), list0.length, filename: basename(aaa.path));
+          request.files.add(part);
         }
       }
 
@@ -157,11 +150,7 @@ class ApiClient extends GetxService {
     request.headers.addAll(headers ?? _mainHeaders);
 
     if(otherFile != null) {
-      if(kIsWeb) {
-        request.files.add(http.MultipartFile.fromBytes('files[${multipartBody!.length}]', otherFile.bytes!, filename: basename(otherFile.name)));
-      } else {
-        request.files.add(http.MultipartFile('files[${multipartBody!.length}]', otherFile.readStream!, otherFile.size, filename: basename(otherFile.name)));
-      }
+      request.files.add(http.MultipartFile('files[${multipartBody!.length}]', otherFile.readStream!, otherFile.size, filename: basename(otherFile.name)));
     }
     if(multipartBody!=null){
       for(MultipartBody multipart in multipartBody) {
@@ -203,11 +192,7 @@ class ApiClient extends GetxService {
 
     if(documents != null) {
       for(MultipartDocument document in documents){
-        if(kIsWeb) {
-          request.files.add(http.MultipartFile.fromBytes('files[$i]', document.file!.bytes!, filename: basename(document.file!.name)));
-        } else {
-          request.files.add(http.MultipartFile('files[$i]', document.file!.readStream!, document.file!.size, filename: basename(document.file!.name)));
-        }
+        request.files.add(http.MultipartFile('files[$i]', document.file!.readStream!, document.file!.size, filename: basename(document.file!.name)));
         i++;
       }
     }

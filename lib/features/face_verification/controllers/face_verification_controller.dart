@@ -1,4 +1,4 @@
-import 'dart:io' if (dart.library.html) 'dart:html';
+import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:get/get.dart';
@@ -32,33 +32,27 @@ class FaceVerificationController extends GetxController implements GetxService{
     ),
   );
 
-  dynamic _imageFile;
+  File? _imageFile;
   XFile? compressXFile;
   int get eyeBlink => _eyeBlink;
   bool get isSuccess => _isSuccess;
-  dynamic get getImage => _imageFile;
+  File? get getImage => _imageFile;
 
 
 
   Future startLiveFeed() async {
-    if (cameras.isEmpty) {
-      debugPrint('No cameras available');
-      return;
-    }
-    final camera = cameras.length > 1 ? cameras[1] : cameras[0];
+    final camera = cameras[1];
     controller?.dispose();
     controller = null;
     controller = CameraController(
       camera,
       GetPlatform.isIOS ?  ResolutionPreset.medium :  ResolutionPreset.max,
       enableAudio: false,
-      imageFormatGroup: GetPlatform.isAndroid
+      imageFormatGroup: Platform.isAndroid
           ? ImageFormatGroup.nv21 // for Android
-          : (GetPlatform.isIOS ? ImageFormatGroup.bgra8888 : null),
+          : ImageFormatGroup.bgra8888, // f
     );
-    
-    try {
-      await controller?.initialize();
+    controller?.initialize().then((_) {
       controller?.getMinZoomLevel().then((value) {
         zoomLevel = value;
         minZoomLevel = value;
@@ -67,27 +61,22 @@ class FaceVerificationController extends GetxController implements GetxService{
         maxZoomLevel = value;
       });
 
-      if(!GetPlatform.isWeb) {
-        controller?.startImageStream((CameraImage cameraImage) => _inputImageFromCameraImage(image: cameraImage, camera: camera));
-      }
+      controller?.startImageStream((CameraImage cameraImage) => _inputImageFromCameraImage(image: cameraImage, camera: camera));
 
       update();
-    } catch (e) {
-      debugPrint('Camera initialization error: $e');
-    }
+    });
   }
 
   Future<void> _inputImageFromCameraImage({
     required CameraImage image,
     required CameraDescription camera,
   }) async {
-    if(GetPlatform.isWeb) return;
 
     final sensorOrientation = camera.sensorOrientation;
     InputImageRotation? rotation;
-    if (GetPlatform.isIOS) {
+    if (Platform.isIOS) {
       rotation = InputImageRotationValue.fromRawValue(sensorOrientation);
-    } else if (GetPlatform.isAndroid) {
+    } else if (Platform.isAndroid) {
       var rotationCompensation = 0;
       if (camera.lensDirection == CameraLensDirection.front) {
         // front-facing
@@ -103,8 +92,8 @@ class FaceVerificationController extends GetxController implements GetxService{
     final format = InputImageFormatValue.fromRawValue(image.format.raw);
 
     if (format == null ||
-        (GetPlatform.isAndroid && format != InputImageFormat.nv21) ||
-        (GetPlatform.isIOS && format != InputImageFormat.bgra8888)) {
+        (Platform.isAndroid && format != InputImageFormat.nv21) ||
+        (Platform.isIOS && format != InputImageFormat.bgra8888)) {
       return;
     }
 
@@ -128,7 +117,6 @@ class FaceVerificationController extends GetxController implements GetxService{
   }
 
   Future<void> processImage(InputImage inputImage) async {
-    if(GetPlatform.isWeb) return;
 
     if (_isBusy) return;
     _isBusy = true;
@@ -151,14 +139,14 @@ class FaceVerificationController extends GetxController implements GetxService{
           _faceDetector.close();
 
           final XFile file =  await controller!.takePicture();
-          compressXFile = await compressFile(file);
-          _imageFile =  GetPlatform.isWeb ? compressXFile : File(compressXFile!.path);
+          compressXFile = await compressFile(File(file.path));
+          _imageFile =  File(compressXFile!.path);
         });
       }catch(e){
         debugPrint('error is $e');
       }
       if(_imageFile != null) {
-        final inputImage = GetPlatform.isWeb ? InputImage.fromFilePath(compressXFile!.path) : InputImage.fromFilePath(_imageFile!.path);
+        final inputImage = InputImage.fromFilePath(_imageFile!.path);
         processPicture(inputImage);
       }
     }
@@ -167,11 +155,6 @@ class FaceVerificationController extends GetxController implements GetxService{
   }
 
   Future<void> processPicture(InputImage inputImage) async {
-    if(GetPlatform.isWeb) {
-       // Face detection is not supported on Web with this plugin
-       // Maybe just skip or allow proceeding for Web
-       return;
-    }
 
     bool hasEyeOpen = false;
     final faces = await _faceDetector.processImage(inputImage);
@@ -213,21 +196,19 @@ class FaceVerificationController extends GetxController implements GetxService{
 
   }
 
-  Future<XFile> compressFile(XFile file) async {
-    if(GetPlatform.isWeb) return file;
-    final filePath = file.path;
+  Future<XFile> compressFile(File file) async {
+    final filePath = file.absolute.path;
 
     XFile? result = await FlutterImageCompress.compressAndGetFile(
-      file.path, _generateCompressedFilePath(filePath),
+      file.absolute.path, _generateCompressedFilePath(filePath),
       quality: 50,
     );
 
-    return result ?? file;
+    return result!;
   }
 
   String _generateCompressedFilePath(String filePath) {
     final int lastDotIndex = filePath.lastIndexOf(RegExp(r'\.jp'));
-    if(lastDotIndex == -1) return "${filePath}_compressed";
     final String baseFileName = filePath.substring(0, lastDotIndex);
     final String fileExtension = filePath.substring(lastDotIndex);
 
@@ -245,9 +226,7 @@ class FaceVerificationController extends GetxController implements GetxService{
     _isBusy = false;
     try{
       try{
-        if(controller != null && controller!.value.isStreamingImages) {
-           await controller?.stopImageStream();
-        }
+        await controller?.stopImageStream();
       }catch(e) {
         debugPrint('error ---> $e');
       }
@@ -266,10 +245,6 @@ class FaceVerificationController extends GetxController implements GetxService{
   }
 
   Future<void> requestCameraPermission() async {
-    if(GetPlatform.isWeb) {
-       Get.to(()=> FaceVerificationScreen());
-       return;
-    }
     var serviceStatus = await Permission.camera.status;
 
     if(serviceStatus.isGranted && GetPlatform.isAndroid){

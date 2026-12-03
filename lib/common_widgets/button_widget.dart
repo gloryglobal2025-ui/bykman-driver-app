@@ -46,7 +46,7 @@ class ButtonWidget extends StatelessWidget {
           icon != null ?
           Padding(
             padding: const EdgeInsets.only(right: Dimensions.paddingSizeExtraSmall),
-            child: Icon(icon, color: transparent ? Theme.of(context).primaryColor : Colors.white),
+            child: Icon(icon, color: transparent ? Theme.of(context).textButtonTheme.style!.foregroundColor!.resolve({}) : Colors.white),
           ) :
           const SizedBox(),
 
@@ -54,7 +54,7 @@ class ButtonWidget extends StatelessWidget {
             child: Text(
               buttonText, textAlign: TextAlign.center,
               style: textBold.copyWith(
-                color: textColor ?? (transparent ? Theme.of(context).primaryColor : Colors.white),
+                color: textColor ?? (transparent ? Theme.of(context).textButtonTheme.style!.foregroundColor!.resolve({}) : Colors.white),
                 fontSize: fontSize ?? Dimensions.fontSizeLarge,
                 overflow: TextOverflow.ellipsis,
               ),

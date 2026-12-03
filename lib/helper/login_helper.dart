@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:app_links/app_links.dart';
 import 'package:get/get.dart';
 import 'package:ride_sharing_user_app/features/auth/controllers/auth_controller.dart';
@@ -89,9 +90,9 @@ class LoginHelper{
   }
 
   bool _isForceUpdate(ConfigModel? config) {
-    double minimumVersion = GetPlatform.isAndroid
+    double minimumVersion = Platform.isAndroid
         ? config?.androidAppMinimumVersion ?? 0
-        : GetPlatform.isIOS
+        : Platform.isIOS
         ? config?.iosAppMinimumVersion ?? 0
         : 0;
 

@@ -1,4 +1,8 @@
 allprojects {
+    // Navigation SDK bundles Maps SDK, including for Flutter map consumers.
+    configurations.configureEach {
+        exclude(group = "com.google.android.gms", module = "play-services-maps")
+    }
     repositories {
         google()
         mavenCentral()

@@ -1,4 +1,4 @@
-import 'package:universal_io/io.dart';
+import 'dart:io';
 import 'dart:math' show pi;
 import 'dart:ui';
 import 'package:flutter/foundation.dart';

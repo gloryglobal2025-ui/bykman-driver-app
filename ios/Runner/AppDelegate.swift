@@ -2,6 +2,7 @@ import UIKit
 import Flutter
 import GoogleMaps
 import flutter_downloader
+import flutter_local_notifications
 
 
 @main
@@ -18,6 +19,9 @@ import flutter_downloader
   }
   
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    FlutterLocalNotificationsPlugin.setPluginRegistrantCallback { registry in
+      GeneratedPluginRegistrant.register(with: registry)
+    }
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     FlutterDownloaderPlugin.setPluginRegistrantCallback(registerPlugins)
   }

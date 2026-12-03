@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:io' as io;
-import 'package:audioplayers/audioplayers.dart';
+import 'dart:io';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -40,11 +40,27 @@ import 'package:ride_sharing_user_app/features/trip/screens/payment_received_scr
 import 'package:ride_sharing_user_app/features/trip/screens/review_this_customer_screen.dart';
 
 class NotificationHelper {
+  static const channelId = 'driver_notifications_v2';
+  static const channelName = 'Driver notifications';
+  static const androidSound = RawResourceAndroidNotificationSound('driver_notification');
+  static const iosDetails = DarwinNotificationDetails(
+    presentAlert: true, presentBadge: true, presentSound: true,
+    sound: 'driver_notification.wav',
+  );
+
+  static Future<void> createNotificationChannel(FlutterLocalNotificationsPlugin plugin) async {
+    await plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+        ?.createNotificationChannel(const AndroidNotificationChannel(
+      channelId, channelName,
+      description: 'All driver push notifications',
+      importance: Importance.high, playSound: true, sound: androidSound,
+    ));
+  }
   static Future<void> initialize(FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin) async {
     AndroidInitializationSettings androidInitialize = const AndroidInitializationSettings('notification_icon');
     var iOSInitialize = const DarwinInitializationSettings();
     var initializationsSettings = InitializationSettings(android: androidInitialize, iOS: iOSInitialize);
-    flutterLocalNotificationsPlugin.initialize(
+    await flutterLocalNotificationsPlugin.initialize(
       settings: initializationsSettings,
       onDidReceiveNotificationResponse: (NotificationResponse response) async {
         if (kDebugMode) {
@@ -68,6 +84,13 @@ class NotificationHelper {
       onDidReceiveBackgroundNotificationResponse: myBackgroundMessageReceiver,
     );
 
+    await createNotificationChannel(flutterLocalNotificationsPlugin);
+    // Local notifications own foreground presentation on both platforms.
+    await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
+      alert: false, badge: false, sound: false,
+    );
+    await FirebaseMessaging.instance.requestPermission(alert: true, badge: true, sound: true);
+
     FirebaseMessaging.onMessage.listen((RemoteMessage message) {
       AndroidInitializationSettings androidInitialize = const AndroidInitializationSettings('notification_icon');
       var iOSInitialize = const DarwinInitializationSettings();
@@ -88,6 +111,11 @@ class NotificationHelper {
         print('onMessage: ${message.data}');
       }
 
+
+      // Display every user-visible notification, independently of action/UI handling.
+      if (message.notification != null || message.data['status'] == '1') {
+        unawaited(NotificationHelper.showNotification(message, flutterLocalNotificationsPlugin, true));
+      }
 
       /// check maintenance mode
       if(!(Get.find<SplashController>().config!.maintenanceMode != null &&
@@ -168,7 +196,7 @@ class NotificationHelper {
             }
             Get.find<RideController>().getOngoingParcelList();
             Get.find<RideController>().getRideDetails(message.data['ride_request_id']);
-            Get.bottomSheet(const ReceiptConfirmationBottomsheet());
+            Get.bottomSheet(ReceiptConfirmationBottomsheet());
 
           }else if(message.data['action'] == 'parcel_canceled' || message.data['action'] == 'trip_canceled'){
             Get.offAll(const DashboardScreen());
@@ -232,7 +260,7 @@ class NotificationHelper {
             }
             Get.find<RideController>().getOngoingParcelList();
             Get.find<RideController>().getRideDetails(message.data['ride_request_id']);
-            Get.bottomSheet(const ReceiptConfirmationBottomsheet());
+            Get.bottomSheet(ReceiptConfirmationBottomsheet());
 
           }else if(message.data['action'] == 'parcel_canceled' || message.data['action'] == 'trip_canceled'){
             Get.offAll(const DashboardScreen());
@@ -251,13 +279,7 @@ class NotificationHelper {
 
         }
 
-        ///checking which notification are not shown.
-        if(!(message.data['action'] == "customer_canceled_trip" || message.data['action'] == "another_driver_assigned" || message.data['type'] == 'maintenance_mode_on' || message.data['type'] == 'maintenance_mode_off')){
-          if(message.data['status'] == '1'){
-            NotificationHelper.showNotification(message, flutterLocalNotificationsPlugin, true);
-          }
 
-        }
       }
 
       if(message.data['type'] == 'maintenance_mode_on' || message.data['type'] == 'maintenance_mode_off'){
@@ -279,8 +301,9 @@ class NotificationHelper {
   }
 
   static Future<void> showNotification(RemoteMessage message, FlutterLocalNotificationsPlugin fln, bool data) async {
-    String title = message.data['title'];
-    String body = message.data['body'];
+    String title = message.data['title']?.toString() ?? message.notification?.title ?? '';
+    String body = message.data['body']?.toString() ?? message.notification?.body ?? '';
+    if (title.isEmpty && body.isEmpty) return;
     String? orderID = message.data['order_id'];
     String? image = (message.data['image'] != null && message.data['image'].isNotEmpty) ?
     message.data['image'].startsWith('http') ?
@@ -298,14 +321,14 @@ class NotificationHelper {
 
   static Future<void> showTextNotification(String title, String body, String orderID, String action, FlutterLocalNotificationsPlugin fln) async {
     const AndroidNotificationDetails androidPlatformChannelSpecifics = AndroidNotificationDetails(
-      'hexaride',
-      'hexaride',
+      channelId,
+      channelName,
       playSound: true,
       importance: Importance.max,
       priority: Priority.max,
-      sound: RawResourceAndroidNotificationSound('notification'),
+      sound: RawResourceAndroidNotificationSound('driver_notification'),
     );
-    const NotificationDetails platformChannelSpecifics = NotificationDetails(android: androidPlatformChannelSpecifics);
+    const NotificationDetails platformChannelSpecifics = NotificationDetails(android: androidPlatformChannelSpecifics, iOS: iosDetails);
     await fln.show(id: 0, title: title, body: body, notificationDetails: platformChannelSpecifics, payload: action);
   }
 
@@ -317,15 +340,15 @@ class NotificationHelper {
       htmlFormatContentTitle: true,
     );
     AndroidNotificationDetails androidPlatformChannelSpecifics = AndroidNotificationDetails(
-      'hexaride',
-      'hexaride',
+      channelId,
+      channelName,
       importance: Importance.max,
       styleInformation: bigTextStyleInformation,
       priority: Priority.max,
       playSound: true,
-      sound: const RawResourceAndroidNotificationSound('notification'),
+      sound: const RawResourceAndroidNotificationSound('driver_notification'),
     );
-    NotificationDetails platformChannelSpecifics = NotificationDetails(android: androidPlatformChannelSpecifics);
+    NotificationDetails platformChannelSpecifics = NotificationDetails(android: androidPlatformChannelSpecifics, iOS: iosDetails);
     await fln.show(id: 0, title: title, body: body, notificationDetails: platformChannelSpecifics, payload: action);
   }
 
@@ -334,7 +357,7 @@ class NotificationHelper {
     String? bigPicturePath;
     BigPictureStyleInformation? bigPictureStyleInformation;
     BigTextStyleInformation? bigTextStyleInformation;
-    if (image != null && !kIsWeb) {
+    if (image != null && !GetPlatform.isWeb) {
       largeIconPath = await _downloadAndSaveFile(image, 'largeIcon');
       bigPicturePath = largeIconPath;
       bigPictureStyleInformation = BigPictureStyleInformation(
@@ -357,25 +380,24 @@ class NotificationHelper {
 
     }
     final AndroidNotificationDetails androidPlatformChannelSpecifics = AndroidNotificationDetails(
-      'hexaride',
-      'hexaride',
+      channelId,
+      channelName,
       priority: Priority.max,
       importance: Importance.max,
       playSound: true,
       largeIcon: largeIconPath != null ? FilePathAndroidBitmap(largeIconPath) : null,
       styleInformation: largeIconPath != null ? bigPictureStyleInformation : bigTextStyleInformation,
-      sound: const RawResourceAndroidNotificationSound('notification'),
+      sound: const RawResourceAndroidNotificationSound('driver_notification'),
     );
-    final NotificationDetails platformChannelSpecifics = NotificationDetails(android: androidPlatformChannelSpecifics);
+    final NotificationDetails platformChannelSpecifics = NotificationDetails(android: androidPlatformChannelSpecifics, iOS: iosDetails);
     await fln.show(id: 0, title: title, body: body, notificationDetails: platformChannelSpecifics, payload: orderID);
   }
 
   static Future<String> _downloadAndSaveFile(String url, String fileName) async {
-    if (kIsWeb) return '';
-    final io.Directory directory = await getApplicationDocumentsDirectory();
+    final Directory directory = await getApplicationDocumentsDirectory();
     final String filePath = '${directory.path}/$fileName';
     final http.Response response = await http.get(Uri.parse(url));
-    final io.File file = io.File(filePath);
+    final File file = File(filePath);
     await file.writeAsBytes(response.bodyBytes);
     return filePath;
   }
@@ -407,7 +429,7 @@ class NotificationHelper {
 
         }else{
           if(Get.currentRoute != '/RideRequestScreen'){
-            Get.to(()=> const RideRequestScreen());
+            Get.to(()=> RideRequestScreen());
           }else{
             Get.find<RideController>().getPendingRideRequestList(1, limit: 100);
           }
@@ -591,16 +613,41 @@ class NotificationHelper {
 
 }
 
-Future<dynamic> myBackgroundMessageHandler(RemoteMessage remoteMessage) async {
-  customPrint('onBackground: ${remoteMessage.data}');
-  // var androidInitialize = new AndroidInitializationSettings('notification_icon');
-  // var iOSInitialize = new IOSInitializationSettings();
-  // var initializationsSettings = new InitializationSettings(android: androidInitialize, iOS: iOSInitialize);
-  // FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin = FlutterLocalNotificationsPlugin();
-  // flutterLocalNotificationsPlugin.initialize(initializationsSettings);
-  // NotificationHelper.showNotification(message, flutterLocalNotificationsPlugin, true);
+@pragma('vm:entry-point')
+Future<void> myBackgroundMessageHandler(RemoteMessage remoteMessage) async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (Firebase.apps.isEmpty) {
+    await Firebase.initializeApp();
+  }
+  // FCM/APNs already displays notification payloads while backgrounded/locked.
+  if (remoteMessage.notification != null || remoteMessage.data['status'] != '1') return;
+  final title = remoteMessage.data['title']?.toString() ?? '';
+  final body = remoteMessage.data['body']?.toString() ?? '';
+  if (title.isEmpty && body.isEmpty) return;
+  final plugin = FlutterLocalNotificationsPlugin();
+  await plugin.initialize(settings: const InitializationSettings(
+    android: AndroidInitializationSettings('notification_icon'),
+    iOS: DarwinInitializationSettings(
+      requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false,
+    ),
+  ));
+  await NotificationHelper.createNotificationChannel(plugin);
+  // No Get controllers, network image downloads or UI work in this isolate.
+  await plugin.show(
+    id: 0, title: title, body: body,
+    notificationDetails: const NotificationDetails(
+      android: AndroidNotificationDetails(
+        NotificationHelper.channelId, NotificationHelper.channelName,
+        importance: Importance.high, priority: Priority.high, playSound: true,
+        sound: NotificationHelper.androidSound,
+      ),
+      iOS: NotificationHelper.iosDetails,
+    ),
+    payload: remoteMessage.data['order_id']?.toString(),
+  );
 }
 
+@pragma('vm:entry-point')
 Future<dynamic> myBackgroundMessageReceiver(NotificationResponse response) async {
   customPrint('onBackgroundClicked: ${response.payload}');
 }
@@ -619,8 +666,6 @@ Future<dynamic> myBackgroundMessageReceiver(NotificationResponse response) async
    Get.find<RideController>().ongoingTripList().then((value){
      if((Get.find<RideController>().ongoingTrip ?? []).isEmpty){
        Get.find<RideController>().getPendingRideRequestList(1);
-       AudioPlayer audio = AudioPlayer();
-       audio.play(AssetSource('notification.wav'));
        Get.find<RideController>().setRideId(message.data['ride_request_id']);
        Get.find<RideController>().getRideDetailBeforeAccept(message.data['ride_request_id']).then((value) {
          if (value.statusCode == 200) {
