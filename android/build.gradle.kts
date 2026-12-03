@@ -1,21 +1,34 @@
 allprojects {
-    // Navigation SDK bundles Maps SDK, including for Flutter map consumers.
-    configurations.configureEach {
-        exclude(group = "com.google.android.gms", module = "play-services-maps")
-    }
     repositories {
         google()
         mavenCentral()
     }
+
+    configurations.configureEach {
+        resolutionStrategy.dependencySubstitution {
+            substitute(module("com.google.android.gms:play-services-maps"))
+                .using(
+                    module(
+                        "com.google.android.libraries.navigation:navigation:7.9.0"
+                    )
+                )
+                .because(
+                    "Navigation SDK supplies Maps classes for the app and Flutter Maps plugin"
+                )
+        }
+    }
 }
 
-val newBuildDir: Directory = rootProject.layout.buildDirectory.dir("../../build").get()
+val newBuildDir: Directory =
+    rootProject.layout.buildDirectory.dir("../../build").get()
+
 rootProject.layout.buildDirectory.value(newBuildDir)
 
 subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
+
 subprojects {
     project.evaluationDependsOn(":app")
 }
