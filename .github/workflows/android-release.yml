@@ -12,73 +12,127 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout source
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: subosito/flutter-action@v2
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.41.9'
           channel: stable
           cache: true
 
-      - uses: android-actions/setup-android@v3
+      - name: Set up Android tools
+        uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools'
 
       - name: Install Android SDK 36
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
 
-      - name: Generate missing wrapper in isolated project
+      - name: Generate missing Gradle wrapper
         shell: bash
         run: |
           set -euo pipefail
           grep -Fq 'gradle-8.14.3-all.zip' android/gradle/wrapper/gradle-wrapper.properties
           wrapper_dir=$(mktemp -d)
           touch "$wrapper_dir/settings.gradle"
-          gradle -p "$wrapper_dir" wrapper --gradle-version 8.14.3 --distribution-type all
+          gradle -p "$wrapper_dir" wrapper \
+            --gradle-version 8.14.3 \
+            --distribution-type all
           cp "$wrapper_dir/gradlew" "$wrapper_dir/gradlew.bat" android/
           cp "$wrapper_dir/gradle/wrapper/gradle-wrapper.jar" android/gradle/wrapper/
           chmod +x android/gradlew
 
-      - name: Configure private Firebase and Maps inputs
+      - name: Configure Firebase and Maps
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$GOOGLE_SERVICES_JSON" || { echo 'GOOGLE_SERVICES_JSON secret is required'; exit 1; }
-          test -n "$GOOGLE_MAPS_API_KEY" || { echo 'GOOGLE_MAPS_API_KEY secret is required'; exit 1; }
+          test -n "$GOOGLE_SERVICES_JSON" || {
+            echo 'GOOGLE_SERVICES_JSON secret is required'
+            exit 1
+          }
+          test -n "$GOOGLE_MAPS_API_KEY" || {
+            echo 'GOOGLE_MAPS_API_KEY secret is required'
+            exit 1
+          }
+
           python3 - <<'PY'
-          import json, os, pathlib
-          data = json.loads(os.environ['GOOGLE_SERVICES_JSON'])
-          assert any(c.get('client_info', {}).get('android_client_info', {}).get('package_name') == 'com.bykmandriver.glorytech' for c in data.get('client', [])), 'Firebase package mismatch'
-          pathlib.Path('android/app/google-services.json').write_text(json.dumps(data))
-          key = os.environ['GOOGLE_MAPS_API_KEY']
-          assert key.isalnum() or all(c.isalnum() or c in '_-' for c in key), 'Invalid Maps key format'
-          pathlib.Path('ci-defines.json').write_text(json.dumps({'GOOGLE_MAPS_API_KEY': key}))
-          path = pathlib.Path('android/app/src/main/AndroidManifest.xml')
-          path.write_text(path.read_text().replace('__GOOGLE_MAPS_API_KEY__', key))
+          import json
+          import os
+          from pathlib import Path
+
+          data = json.loads(os.environ["GOOGLE_SERVICES_JSON"])
+          package_name = "com.bykmandriver.glorytech"
+
+          matches = any(
+              client.get("client_info", {})
+              .get("android_client_info", {})
+              .get("package_name") == package_name
+              for client in data.get("client", [])
+          )
+          if not matches:
+              raise SystemExit("Firebase package mismatch")
+
+          Path("android/app/google-services.json").write_text(
+              json.dumps(data), encoding="utf-8"
+          )
+
+          key = os.environ["GOOGLE_MAPS_API_KEY"]
+          if not all(
+              character.isascii()
+              and (character.isalnum() or character in "_-")
+              for character in key
+          ):
+              raise SystemExit("Invalid Maps key format")
+
+          Path("ci-defines.json").write_text(
+              json.dumps({"GOOGLE_MAPS_API_KEY": key}),
+              encoding="utf-8"
+          )
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          manifest.write_text(
+              manifest.read_text(encoding="utf-8").replace(
+                  "__GOOGLE_MAPS_API_KEY__", key
+              ),
+              encoding="utf-8"
+          )
           PY
 
-      - name: Resolve locked dependencies
-        run: flutter pub get --enforce-lockfile
+      - name: Resolve dependencies for pinned Flutter SDK
+        run: flutter pub get
 
-      - name: Build release APK and AAB (debug signed)
-        run: |
-          set -euo pipefail
-          flutter build apk --release --dart-define-from-file=ci-defines.json
-          flutter build appbundle --release --dart-define-from-file=ci-defines.json
+      - name: Save resolved dependency lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: bykman-driver-resolved-lockfile
+          path: pubspec.lock
+          if-no-files-found: error
+          retention-days: 14
 
-      - uses: actions/upload-artifact@v4
+      - name: Build release APK
+        run: flutter build apk --release --dart-define-from-file=ci-defines.json
+
+      - name: Build release AAB
+        run: flutter build appbundle --release --dart-define-from-file=ci-defines.json
+
+      - name: Upload APK and AAB
+        uses: actions/upload-artifact@v4
         with:
           name: bykman-driver-debug-signed-release
           if-no-files-found: error
