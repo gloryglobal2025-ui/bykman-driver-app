@@ -36,11 +36,12 @@ subprojects {
 subprojects {
     if (name == "flutter_keyboard_visibility") {
         plugins.withId("com.android.library") {
-            val androidExtension =
-                extensions.getByType<com.android.build.gradle.LibraryExtension>()
-
-            afterEvaluate {
-                androidExtension.compileSdk = 36
+            extensions.configure<
+                com.android.build.api.variant.LibraryAndroidComponentsExtension
+            > {
+                finalizeDsl { androidDsl ->
+                    androidDsl.compileSdk = 36
+                }
             }
         }
     }
