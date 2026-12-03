@@ -33,6 +33,19 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+subprojects {
+    if (name == "flutter_keyboard_visibility") {
+        plugins.withId("com.android.library") {
+            val androidExtension =
+                extensions.getByType<com.android.build.gradle.LibraryExtension>()
+
+            afterEvaluate {
+                androidExtension.compileSdk = 36
+            }
+        }
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
