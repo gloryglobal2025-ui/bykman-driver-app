@@ -24,8 +24,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_11
     }
 
-
-
     defaultConfig {
         multiDexEnabled = true
         applicationId = "com.bykmandriver.glorytech"
@@ -46,7 +44,7 @@ android {
 
     buildTypes {
         getByName("release") {
-            signingConfig = signingConfigs.getByName("debug") // or "release" if you have real keystore
+            signingConfig = signingConfigs.getByName("release")
         }
     }
 }
@@ -54,7 +52,6 @@ android {
 flutter {
     source = "../.."
 }
-
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
@@ -67,5 +64,3 @@ kotlin {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
     }
 }
-
-
