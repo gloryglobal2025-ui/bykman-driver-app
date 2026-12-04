@@ -34,7 +34,7 @@ subprojects {
 }
 
 subprojects {
-    if (name == "flutter_keyboard_visibility") {
+    if (name in setOf("flutter_keyboard_visibility", "video_thumbnail")) {
         plugins.withId("com.android.library") {
             extensions.configure<
                 com.android.build.api.variant.LibraryAndroidComponentsExtension
