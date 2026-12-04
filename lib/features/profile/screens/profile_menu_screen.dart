@@ -23,6 +23,8 @@ import 'package:ride_sharing_user_app/features/profile/screens/profile_screen.da
 import 'package:ride_sharing_user_app/features/profile/widgets/profile_level_widget.dart';
 import 'package:ride_sharing_user_app/features/review/screens/review_screen.dart';
 import 'package:ride_sharing_user_app/features/setting/screens/setting_screen.dart';
+import 'package:ride_sharing_user_app/features/setting/widgets/bykman_overlay_setting.dart';
+import 'package:flutter/foundation.dart';
 import 'package:ride_sharing_user_app/features/splash/controllers/splash_controller.dart';
 
 class ProfileMenuScreen extends StatefulWidget {
@@ -86,6 +88,16 @@ class _ProfileMenuScreenState extends State<ProfileMenuScreen> {
           ProfileMenuItem(icon: Images.helpAndSupportIcon, title: 'help_and_support',
             onTap: ()=> Get.to(()=> const HelpAndSupportScreen()),
           ),
+
+          if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault),
+              child: Material(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
+                child: const ByKmanOverlaySetting(),
+              ),
+            ),
 
           ProfileMenuItem(icon: Images.setting, title: 'setting',
             onTap: ()=> Get.to(()=> const SettingScreen()),

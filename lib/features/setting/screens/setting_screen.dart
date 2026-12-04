@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:ride_sharing_user_app/features/setting/widgets/bykman_overlay_setting.dart';
 import 'package:flutter_switch/flutter_switch.dart';
 import 'package:get/get.dart';
 import 'package:ride_sharing_user_app/common_widgets/custom_asset_image_widget.dart';
@@ -45,7 +47,7 @@ class _SettingScreenState extends State<SettingScreen> {
         body: GetBuilder<SettingController>(builder: (settingController) {
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeSmall, vertical: Dimensions.paddingSizeLarge),
-            child: Column(children: [
+            child: SingleChildScrollView(child: Column(children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault,
                   vertical: Dimensions.paddingSize,
@@ -116,7 +118,11 @@ class _SettingScreenState extends State<SettingScreen> {
                   })
                 ]),
               ),
-            ]),
+              if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) ...[
+                const SizedBox(height: Dimensions.paddingSize),
+                const ByKmanOverlaySetting(),
+              ],
+            ])),
           );
         }),
       ),
