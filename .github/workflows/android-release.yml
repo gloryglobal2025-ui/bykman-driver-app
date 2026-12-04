@@ -1,7 +1,12 @@
-name: Android release (debug signed)
+name: Android release (upload-key signed)
 
 on:
   workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'Integer higher than every version code already uploaded to Play'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -14,6 +19,19 @@ jobs:
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Validate version code
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          python3 - <<'PY'
+          import os
+          value = os.environ["VERSION_CODE"]
+          if not value.isascii() or not value.isdigit():
+              raise SystemExit("Version code must be a positive integer")
+          if not 1 <= int(value) <= 2100000000:
+              raise SystemExit("Version code is outside the Android allowed range")
+          PY
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -62,27 +80,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$GOOGLE_SERVICES_JSON" || {
-            echo 'GOOGLE_SERVICES_JSON secret is required'
-            exit 1
-          }
-          test -n "$GOOGLE_MAPS_API_KEY" || {
-            echo 'GOOGLE_MAPS_API_KEY secret is required'
-            exit 1
-          }
-
           python3 - <<'PY'
           import json
           import os
           from pathlib import Path
 
-          data = json.loads(os.environ["GOOGLE_SERVICES_JSON"])
-          package_name = "com.bykmandriver.glorytech"
+          for name in ("GOOGLE_SERVICES_JSON", "GOOGLE_MAPS_API_KEY"):
+              if not os.environ.get(name):
+                  raise SystemExit(f"{name} secret is required")
 
+          data = json.loads(os.environ["GOOGLE_SERVICES_JSON"])
           matches = any(
               client.get("client_info", {})
               .get("android_client_info", {})
-              .get("package_name") == package_name
+              .get("package_name") == "com.bykmandriver.glorytech"
               for client in data.get("client", [])
           )
           if not matches:
@@ -94,9 +105,8 @@ jobs:
 
           key = os.environ["GOOGLE_MAPS_API_KEY"]
           if not all(
-              character.isascii()
-              and (character.isalnum() or character in "_-")
-              for character in key
+              c.isascii() and (c.isalnum() or c in "_-")
+              for c in key
           ):
               raise SystemExit("Invalid Maps key format")
 
@@ -114,7 +124,67 @@ jobs:
           )
           PY
 
-      - name: Resolve dependencies for pinned Flutter SDK
+      - name: Configure private release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64
+          import os
+          from pathlib import Path
+
+          names = (
+              "ANDROID_KEYSTORE_BASE64",
+              "ANDROID_KEY_ALIAS",
+              "ANDROID_KEY_PASSWORD",
+              "ANDROID_STORE_PASSWORD",
+          )
+          for name in names:
+              if not os.environ.get(name):
+                  raise SystemExit(f"{name} secret is required")
+
+          keystore = Path(os.environ["RUNNER_TEMP"]) / "bykman-upload.jks"
+          keystore.write_bytes(
+              base64.b64decode(
+                  os.environ["ANDROID_KEYSTORE_BASE64"].strip(),
+                  validate=True
+              )
+          )
+          keystore.chmod(0o600)
+
+          # Escape all characters for Java Properties, including password symbols.
+          def escape(value):
+              encoded = value.encode("utf-16-be")
+              return "".join(
+                  "\\u" + encoded[i:i + 2].hex()
+                  for i in range(0, len(encoded), 2)
+              )
+
+          properties = {
+              "storeFile": str(keystore),
+              "storePassword": os.environ["ANDROID_STORE_PASSWORD"],
+              "keyAlias": os.environ["ANDROID_KEY_ALIAS"],
+              "keyPassword": os.environ["ANDROID_KEY_PASSWORD"],
+          }
+          path = Path("android/key.properties")
+          path.write_text(
+              "".join(f"{k}={escape(v)}\n" for k, v in properties.items()),
+              encoding="ascii"
+          )
+          path.chmod(0o600)
+
+          gradle = Path("android/app/build.gradle.kts").read_text()
+          required = 'signingConfig = signingConfigs.getByName("release")'
+          if required not in gradle:
+              raise SystemExit("App release build must select release signing")
+          PY
+
+      - name: Resolve dependencies
         run: flutter pub get
 
       - name: Save resolved dependency lockfile
@@ -125,18 +195,36 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Build release APK
-        run: flutter build apk --release --dart-define-from-file=ci-defines.json
+      - name: Build signed release AAB
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          flutter build appbundle --release \
+            --build-number="$VERSION_CODE" \
+            --dart-define-from-file=ci-defines.json
 
-      - name: Build release AAB
-        run: flutter build appbundle --release --dart-define-from-file=ci-defines.json
+      - name: Verify AAB signature and upload certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          aab="build/app/outputs/bundle/release/app-release.aab"
+          test -s "$aab"
+          jarsigner -J-Duser.language=en -J-Duser.country=US \
+            -verify "$aab" > "$RUNNER_TEMP/aab-signature-check.txt"
+          grep -Fq 'jar verified.' "$RUNNER_TEMP/aab-signature-check.txt"
+          keytool -J-Duser.language=en -J-Duser.country=US \
+            -printcert -jarfile "$aab" \
+            > "$RUNNER_TEMP/aab-certificate.txt"
+          grep -Fq \
+            'FB:9C:CC:8B:C3:50:40:BB:69:74:84:2A:38:0A:12:95:4A:4A:DE:97:17:91:64:3E:D5:29:2A:B6:E2:83:7E:F4' \
+            "$RUNNER_TEMP/aab-certificate.txt"
+          echo "AAB signature verified; replacement upload certificate matches."
 
-      - name: Upload APK and AAB
+      - name: Upload verified signed AAB
         uses: actions/upload-artifact@v4
         with:
-          name: bykman-driver-debug-signed-release
+          name: bykman-driver-upload-key-signed-aab
           if-no-files-found: error
           retention-days: 14
-          path: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/bundle/release/app-release.aab
+          path: build/app/outputs/bundle/release/app-release.aab
