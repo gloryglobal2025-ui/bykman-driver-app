@@ -260,7 +260,7 @@ jobs:
           keytool -J-Duser.language=en -J-Duser.country=US \
             -printcert -jarfile "$aab" > "$RUNNER_TEMP/aab-certificate.txt"
           grep -Fq \
-            'FB:9C:CC:8B:C3:50:40:BB:69:74:84:2A:38:0A:12:95:4A:4A:DE:97:17:91:64:3E:D5:29:2A:B6:E2:83:7E:F4' \
+                        '43:1B:C0:9A:A1:68:BA:6F:4A:53:1F:8C:1A:96:2A:DB:51:90:D8:5D:0C:27:4B:C9:56:AD:8A:87:BA:8C:4C:F3' \
             "$RUNNER_TEMP/aab-certificate.txt"
           echo "APK and AAB signatures verified; upload certificate matches."
 
