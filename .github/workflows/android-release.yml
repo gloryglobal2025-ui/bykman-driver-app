@@ -16,9 +16,36 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
 
+    env:
+      GRADLE_OPTS: >-
+        -Dorg.gradle.workers.max=2
+        -Dorg.gradle.parallel=false
+        -Dorg.gradle.vfs.watch=false
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
+      - name: Free runner space (unused .NET packages only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          df -h /
+          mapfile -t packages < <(
+            dpkg-query -W -f='${Package} ${Status}\n' |
+            awk '
+              $2 == "install" && $3 == "ok" && $4 == "installed" &&
+              $1 ~ /^(dotnet-|aspnetcore-|netstandard-targeting-pack-)/ {
+                print $1
+              }
+            '
+          )
+          if [ "${#packages[@]}" -gt 0 ]; then
+            sudo apt-get purge -y "${packages[@]}"
+          else
+            echo "No packaged .NET tools found; nothing uninstalled."
+          fi
+          df -h /
 
       - name: Validate version code
         env:
@@ -44,7 +71,7 @@ jobs:
         with:
           flutter-version: '3.41.9'
           channel: stable
-          cache: true
+          cache: false
 
       - name: Set up Android tools
         uses: android-actions/setup-android@v3
@@ -58,6 +85,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
+          cache-disabled: true
 
       - name: Generate missing Gradle wrapper
         shell: bash
@@ -157,7 +185,6 @@ jobs:
           )
           keystore.chmod(0o600)
 
-          # Escape all characters for Java Properties, including password symbols.
           def escape(value):
               encoded = value.encode("utf-16-be")
               return "".join(
@@ -187,44 +214,62 @@ jobs:
       - name: Resolve dependencies
         run: flutter pub get
 
-      - name: Save resolved dependency lockfile
+      - name: Build signed release APK (ARM64 phones)
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          flutter build apk --release \
+            --build-number="$VERSION_CODE" \
+            --target-platform=android-arm64 \
+            --dart-define-from-file=ci-defines.json
+
+      - name: Upload signed APK immediately
         uses: actions/upload-artifact@v4
         with:
-          name: bykman-driver-resolved-lockfile
-          path: pubspec.lock
+          name: bykman-driver-signed-apk
           if-no-files-found: error
           retention-days: 14
+          path: build/app/outputs/flutter-apk/app-release.apk
 
       - name: Build signed release AAB
         env:
           VERSION_CODE: ${{ inputs.version_code }}
+        shell: bash
         run: |
           set -euo pipefail
           flutter build appbundle --release \
             --build-number="$VERSION_CODE" \
             --dart-define-from-file=ci-defines.json
 
-      - name: Verify AAB signature and upload certificate
+      - name: Verify APK and AAB signatures
         shell: bash
         run: |
           set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
           aab="build/app/outputs/bundle/release/app-release.aab"
+          test -s "$apk"
           test -s "$aab"
+          jarsigner -J-Duser.language=en -J-Duser.country=US \
+            -verify "$apk" > "$RUNNER_TEMP/apk-signature-check.txt"
+          grep -Fq 'jar verified.' "$RUNNER_TEMP/apk-signature-check.txt"
           jarsigner -J-Duser.language=en -J-Duser.country=US \
             -verify "$aab" > "$RUNNER_TEMP/aab-signature-check.txt"
           grep -Fq 'jar verified.' "$RUNNER_TEMP/aab-signature-check.txt"
           keytool -J-Duser.language=en -J-Duser.country=US \
-            -printcert -jarfile "$aab" \
-            > "$RUNNER_TEMP/aab-certificate.txt"
+            -printcert -jarfile "$aab" > "$RUNNER_TEMP/aab-certificate.txt"
           grep -Fq \
             'FB:9C:CC:8B:C3:50:40:BB:69:74:84:2A:38:0A:12:95:4A:4A:DE:97:17:91:64:3E:D5:29:2A:B6:E2:83:7E:F4' \
             "$RUNNER_TEMP/aab-certificate.txt"
-          echo "AAB signature verified; replacement upload certificate matches."
+          echo "APK and AAB signatures verified; upload certificate matches."
 
-      - name: Upload verified signed AAB
+      - name: Upload signed APK and AAB
         uses: actions/upload-artifact@v4
         with:
-          name: bykman-driver-upload-key-signed-aab
+          name: bykman-driver-signed-release
           if-no-files-found: error
           retention-days: 14
-          path: build/app/outputs/bundle/release/app-release.aab
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
